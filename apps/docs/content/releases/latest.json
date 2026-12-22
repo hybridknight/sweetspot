@@ -1,43 +1,43 @@
 {
-  "tag_name": "v1.0.6",
-  "name": "Sweet Spot 1.0.6",
-  "html_url": "https://github.com/hybridknight/sweetspot/releases/tag/v1.0.6",
-  "published_at": "2026-10-25T12:29:36Z",
-  "body": "Enjoy clearer player text and lyrics that stay aligned when you change themes, resize the window, or return to the app.\n\nKeep playback controls working when you cancel a reload.\n\nUpdate more easily on macOS with a quick quit action, corrected app icons, and clearer update check results.\n",
+  "tag_name": "v1.0.7",
+  "name": "Sweet Spot 1.0.7",
+  "html_url": "https://github.com/hybridknight/sweetspot/releases/tag/v1.0.7",
+  "published_at": "2026-12-22T09:29:35Z",
+  "body": "Sweet Spot now uses less CPU when paused or running in the background, helping reduce battery consumption.\n\nEnjoy more efficient lyrics, equalizer, and player animations while keeping your music playing smoothly.\n",
   "prerelease": false,
   "draft": false,
   "distribution_notice": "Windows is unsigned. macOS downloads are ad-hoc signed and not notarized.",
-  "checksum_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.6/SHA256SUMS.txt",
+  "checksum_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.7/SHA256SUMS.txt",
   "assets": [
     {
-      "name": "Sweet-Spot-1.0.6-arm64-mac.zip",
-      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.6/Sweet-Spot-1.0.6-arm64-mac.zip",
-      "size": 159322044,
+      "name": "Sweet-Spot-1.0.7-arm64-mac.zip",
+      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.7/Sweet-Spot-1.0.7-arm64-mac.zip",
+      "size": 160886388,
       "content_type": "application/zip"
     },
     {
-      "name": "Sweet-Spot-1.0.6-arm64.dmg",
-      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.6/Sweet-Spot-1.0.6-arm64.dmg",
-      "size": 159188714,
-      "content_type": "application/octet-stream"
+      "name": "Sweet-Spot-1.0.7-arm64.dmg",
+      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.7/Sweet-Spot-1.0.7-arm64.dmg",
+      "size": 160784010,
+      "content_type": "application/x-apple-diskimage"
     },
     {
-      "name": "Sweet-Spot-1.0.6-mac.zip",
-      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.6/Sweet-Spot-1.0.6-mac.zip",
-      "size": 166167922,
+      "name": "Sweet-Spot-1.0.7-mac.zip",
+      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.7/Sweet-Spot-1.0.7-mac.zip",
+      "size": 167472682,
       "content_type": "application/zip"
     },
     {
-      "name": "Sweet-Spot-1.0.6.dmg",
-      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.6/Sweet-Spot-1.0.6.dmg",
-      "size": 165994248,
-      "content_type": "application/octet-stream"
+      "name": "Sweet-Spot-1.0.7.dmg",
+      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.7/Sweet-Spot-1.0.7.dmg",
+      "size": 167342014,
+      "content_type": "application/x-apple-diskimage"
     },
     {
-      "name": "sweetspot-1.0.6-setup.exe",
-      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.6/sweetspot-1.0.6-setup.exe",
-      "size": 132838850,
-      "content_type": "application/octet-stream"
+      "name": "sweetspot-1.0.7-setup.exe",
+      "browser_download_url": "https://github.com/hybridknight/sweetspot/releases/download/v1.0.7/sweetspot-1.0.7-setup.exe",
+      "size": 134677973,
+      "content_type": "application/x-msdownload"
     }
   ]
 }
