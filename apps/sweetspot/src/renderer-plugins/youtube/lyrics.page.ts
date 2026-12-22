@@ -228,6 +228,24 @@ type LyricsTickMessage = {
 let clockWanted = false;
 let clockRaf = 0;
 let lastTickEmitMs = 0;
+let clockListenersBound = false;
+
+function isPlaybackActive(): boolean {
+	const video = document.querySelector<HTMLVideoElement>(
+		"#movie_player video.html5-main-video, ytmusic-player video, video.html5-main-video",
+	);
+	if (video) return !video.paused && !video.ended;
+	const player = getPagePlayerApi();
+	try {
+		return typeof player?.getPlayerState === "function" && player.getPlayerState() === 1;
+	} catch {
+		return false;
+	}
+}
+
+function shouldTickClock(): boolean {
+	return clockWanted && !document.hidden && isPlaybackActive();
+}
 
 function emitTimeTick(): void {
 	const msg: LyricsTickMessage = {
@@ -238,8 +256,14 @@ function emitTimeTick(): void {
 	window.postMessage(msg, "*");
 }
 
+function stopClockRaf(): void {
+	if (!clockRaf) return;
+	window.cancelAnimationFrame(clockRaf);
+	clockRaf = 0;
+}
+
 function clockFrame(now: number): void {
-	if (!clockWanted) {
+	if (!shouldTickClock()) {
 		clockRaf = 0;
 		return;
 	}
@@ -250,21 +274,57 @@ function clockFrame(now: number): void {
 	clockRaf = window.requestAnimationFrame(clockFrame);
 }
 
+function syncLyricsClock(): void {
+	if (shouldTickClock()) {
+		if (!clockRaf) {
+			lastTickEmitMs = 0;
+			clockRaf = window.requestAnimationFrame(clockFrame);
+		}
+		return;
+	}
+	stopClockRaf();
+}
+
+function onMediaSeeked(): void {
+	if (!clockWanted || document.hidden) return;
+	emitTimeTick();
+	syncLyricsClock();
+}
+
+function bindClockListeners(): void {
+	if (clockListenersBound) return;
+	clockListenersBound = true;
+	document.addEventListener("play", syncLyricsClock, true);
+	document.addEventListener("playing", syncLyricsClock, true);
+	document.addEventListener("pause", syncLyricsClock, true);
+	document.addEventListener("ended", syncLyricsClock, true);
+	document.addEventListener("seeked", onMediaSeeked, true);
+	document.addEventListener("visibilitychange", syncLyricsClock);
+}
+
+function unbindClockListeners(): void {
+	if (!clockListenersBound) return;
+	clockListenersBound = false;
+	document.removeEventListener("play", syncLyricsClock, true);
+	document.removeEventListener("playing", syncLyricsClock, true);
+	document.removeEventListener("pause", syncLyricsClock, true);
+	document.removeEventListener("ended", syncLyricsClock, true);
+	document.removeEventListener("seeked", onMediaSeeked, true);
+	document.removeEventListener("visibilitychange", syncLyricsClock);
+}
+
 function startLyricsClock(): boolean {
 	clockWanted = true;
-	if (!clockRaf) {
-		lastTickEmitMs = 0;
-		clockRaf = window.requestAnimationFrame(clockFrame);
-	}
+	bindClockListeners();
+	if (!document.hidden) emitTimeTick();
+	syncLyricsClock();
 	return true;
 }
 
 function stopLyricsClock(): boolean {
 	clockWanted = false;
-	if (clockRaf) {
-		window.cancelAnimationFrame(clockRaf);
-		clockRaf = 0;
-	}
+	unbindClockListeners();
+	stopClockRaf();
 	return true;
 }
 

@@ -19,6 +19,7 @@ import { app, BrowserWindow, BrowserWindowConstructorOptions, WebContentsView } 
 import { debounce } from "lodash-es";
 import { join } from "path";
 import appIconPath from "~/build/favicon.ico?asset";
+import { bindMediaBackgroundThrottling } from "./backgroundThrottling";
 import { bindWindowDisplayScale } from "./displayScale";
 import { createWindowContext } from "./mappedWindow";
 import { MusicLoadGate } from "./musicLoadGate";
@@ -90,7 +91,7 @@ export class WindowManager {
 				sandbox: false,
 				webSecurity: isProduction,
 				allowRunningInsecureContent: !isProduction,
-				backgroundThrottling: false,
+				backgroundThrottling: true,
 				autoplayPolicy: "user-gesture-required",
 				enableBlinkFeatures: "FluentScrollbars,FluentOverlayScrollbar,OverlayScrollbar",
 				...(options?.webPreferences || {}),
@@ -189,6 +190,7 @@ export class WindowManager {
 					width,
 				});
 				bindYoutubeWebContents(view.webContents);
+				bindMediaBackgroundThrottling(view.webContents);
 
 				this.setupYoutubeViewEvents(view);
 			},
@@ -197,7 +199,7 @@ export class WindowManager {
 				sandbox: false,
 				contextIsolation: true,
 				nodeIntegration: false,
-				backgroundThrottling: false,
+				backgroundThrottling: true,
 				additionalArguments: [chromecastArgvFor(isChromecastSettingEnabled())],
 			},
 		);
@@ -332,6 +334,7 @@ export class WindowManager {
 				if (!this.mainWindow || !this.loadingView || !this.views) return;
 				applyYoutubeZoom();
 				logger.debug("Revealing music view after theme and font preparation");
+				this.loadingView.setVisible(false);
 				this.mainWindow.contentView.removeChildView(this.loadingView);
 				if (!playerMode().active) this.mainWindow.contentView.addChildView(this.views.toolbarView);
 				this._youtubeReady = true;
@@ -341,6 +344,7 @@ export class WindowManager {
 			gate.start();
 			this._youtubeReady = false;
 			if (!this.mainWindow || !this.loadingView || !this.views || playerMode().active) return;
+			this.loadingView.setVisible(true);
 			if (!this.mainWindow.contentView.children?.includes(this.loadingView)) {
 				this.mainWindow.contentView.addChildView(this.loadingView);
 			}

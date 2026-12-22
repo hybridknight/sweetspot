@@ -1,19 +1,19 @@
-import { emptySpectrum, spectrumBands, type SpectrumFrame } from "@shared/skins/spectrum";
-import {
-  DEFAULT_PLAYBACK_TRANSITIONS,
-  readPlaybackTransitions,
-  type PlaybackTransitions,
-} from "@shared/playback-transitions";
-import { PlaybackFades } from "./playback-fades";
 import {
   defaultEqSettings,
   EQ_FREQUENCIES,
   EQ_Q,
-  eqHeadroomDb,
-  eqPlaybackSchema,
   type EqPlayback,
   type EqStatus,
+  eqHeadroomDb,
+  eqPlaybackSchema,
 } from "@shared/equalizer";
+import {
+  DEFAULT_PLAYBACK_TRANSITIONS,
+  type PlaybackTransitions,
+  readPlaybackTransitions,
+} from "@shared/playback-transitions";
+import { emptySpectrum, type SpectrumFrame, spectrumBands } from "@shared/skins/spectrum";
+import { PlaybackFades } from "./playback-fades";
 
 import {
   createStableVolumeGraph,
@@ -85,6 +85,8 @@ export class EqualizerAudio {
   private visualization = false;
   private failure = "";
   private transitionTimer?: ReturnType<typeof setTimeout>;
+  private idleSuspendTimer?: ReturnType<typeof setTimeout>;
+  private idleSuspended = false;
   private generation = 0;
   private resumePending = false;
 
@@ -99,7 +101,11 @@ export class EqualizerAudio {
   }
 
   get hasFadeProcessing(): boolean {
-    return !this.cast && !!this.active?.fades.enabled && this.context?.state === "running";
+    return (
+      !this.cast &&
+      !!this.active?.fades.enabled &&
+      (this.context?.state === "running" || this.idleSuspended)
+    );
   }
 
   get localPlaying(): boolean | undefined {
@@ -114,6 +120,7 @@ export class EqualizerAudio {
 
   transport(kind: "play" | "pause" | "skip", action: () => unknown): Promise<unknown> {
     if (this.cast || !this.active) return Promise.resolve().then(action);
+    if (kind === "play" || this.idleSuspended) this.resume();
     return this.active.fades.run(kind, action);
   }
 
@@ -127,6 +134,59 @@ export class EqualizerAudio {
     const volume = window.HTMLMediaElement_volume?.get.call(this.media) ?? this.media.volume;
     this.active.stable.update(this.stableVolumeEnabled && !this.cast, volume);
   };
+
+  private clearIdleSuspend(): void {
+    if (this.idleSuspendTimer === undefined) return;
+    clearTimeout(this.idleSuspendTimer);
+    this.idleSuspendTimer = undefined;
+  }
+
+  private onMediaPlay = (): void => {
+    this.clearIdleSuspend();
+    this.resume();
+  };
+
+  private onMediaPause = (): void => {
+    this.scheduleIdleSuspend();
+  };
+
+  private scheduleIdleSuspend(delayMs = 2_000): void {
+    this.clearIdleSuspend();
+    if (!this.context || !this.media || !this.active) return;
+    if (!this.media.paused && !this.media.ended) return;
+    this.idleSuspendTimer = setTimeout(() => {
+      this.idleSuspendTimer = undefined;
+      if (
+        !this.context ||
+        this.context.state !== "running" ||
+        !this.media ||
+        (!this.media.paused && !this.media.ended) ||
+        this.pendingPause
+      )
+        return;
+      this.idleSuspended = true;
+      void this.context.suspend().catch(() => {
+        this.idleSuspended = false;
+      });
+    }, delayMs);
+  }
+
+  private detachMediaListeners(media?: HTMLMediaElement): void {
+    if (!media) return;
+    media.removeEventListener("volumechange", this.updateStableVolume);
+    media.removeEventListener("play", this.onMediaPlay);
+    media.removeEventListener("playing", this.onMediaPlay);
+    media.removeEventListener("pause", this.onMediaPause);
+    media.removeEventListener("ended", this.onMediaPause);
+  }
+
+  private attachMediaListeners(media: HTMLMediaElement): void {
+    media.addEventListener("volumechange", this.updateStableVolume);
+    media.addEventListener("play", this.onMediaPlay);
+    media.addEventListener("playing", this.onMediaPlay);
+    media.addEventListener("pause", this.onMediaPause);
+    media.addEventListener("ended", this.onMediaPause);
+  }
 
   setCast(connected: boolean): void {
     this.cast = connected;
@@ -147,7 +207,12 @@ export class EqualizerAudio {
     )
       return;
     if (this.media === media && this.active) {
-      this.resume();
+      if (!media.paused && !media.ended) {
+        this.clearIdleSuspend();
+        this.resume();
+      } else {
+        this.scheduleIdleSuspend();
+      }
       this.attachAnalyser(this.active);
       this.active.fades.bind(media);
       this.updateStableVolume();
@@ -205,15 +270,16 @@ export class EqualizerAudio {
         this.active.spectrumBins = undefined;
         this.flatten(this.active);
       }
-      this.media?.removeEventListener("volumechange", this.updateStableVolume);
+      this.detachMediaListeners(this.media);
       this.active = graph;
       this.attachAnalyser(graph);
       this.media = media;
       graph.fades.configure(this.fadeConfig, this.cast);
       graph.fades.bind(media);
-      media.addEventListener("volumechange", this.updateStableVolume);
+      this.attachMediaListeners(media);
       this.failure = "";
       this.apply();
+      if (media.paused || media.ended) this.scheduleIdleSuspend();
     } catch {
       this.failure = "Equalizer could not attach to the player. Reload playback to retry.";
     }
@@ -261,21 +327,31 @@ export class EqualizerAudio {
   }
 
   resume(after?: () => void): void {
+    this.clearIdleSuspend();
     if (!this.context || this.resumePending || this.context.state === "closed") return;
     if (this.context.state === "running") {
+      this.idleSuspended = false;
       after?.();
       return;
     }
     this.resumePending = true;
     void this.context
       .resume()
-      .then(() => after?.())
+      .then(() => {
+        this.idleSuspended = false;
+        after?.();
+      })
       .catch(() => {
         this.failure = "Start playback to activate the equalizer.";
       })
       .finally(() => {
         this.resumePending = false;
       });
+  }
+
+  resumeIfNeeded(after?: () => void): void {
+    if (this.idleSuspended && this.media && (this.media.paused || this.media.ended)) return;
+    this.resume(after);
   }
 
   private ramp(param: AudioParam, value: number, duration = 0.03): void {
@@ -353,7 +429,7 @@ export class EqualizerAudio {
       };
     if (this.failure)
       return { state: "unavailable", message: this.failure, sampleRate, headroomDb };
-    if (this.context && this.context.state !== "running")
+    if (this.context && this.context.state !== "running" && !this.idleSuspended)
       return {
         state: "suspended",
         message: "Click play in YouTube Music to activate audio processing.",
@@ -372,11 +448,13 @@ export class EqualizerAudio {
 
   /** Cleanup listeners separately; an already captured media element must retain an audible path. */
   bypass(): void {
+    this.clearIdleSuspend();
+    this.idleSuspended = false;
     this.setVisualizationEnabled(false);
     this.active?.fades.detach();
     this.setFadeConfig({ ...this.fadeConfig, smoothPlayPause: false, songFades: false });
     this.setStableVolume(false);
-    this.media?.removeEventListener("volumechange", this.updateStableVolume);
+    this.detachMediaListeners(this.media);
     this.setConfig({ ...this.config, enabled: false });
   }
 }

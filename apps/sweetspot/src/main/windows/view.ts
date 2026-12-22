@@ -28,12 +28,11 @@ export const createApiView = async <T extends WebContentsView>(
       contextIsolation: true,
       webSecurity: isProduction,
       allowRunningInsecureContent: !isProduction,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
       preload: join(__dirname, "../preload/api.js"),
       transparent: options?.transparent,
     },
   }) as T;
-  view.webContents.setBackgroundThrottling(false);
   lockAppChromeZoom(view.webContents);
   try {
     await loadUrlOfWebContents(view.webContents, path);
@@ -59,12 +58,11 @@ export const createView = async <T extends WebContentsView>(
       webSecurity: isProduction,
       allowRunningInsecureContent: !isProduction,
       contextIsolation: true,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
       ...options,
       preload,
     },
   }) as T;
-  view.webContents.setBackgroundThrottling(false);
   if (postFunc) await Promise.resolve(postFunc(view));
   const wnd = BrowserWindow.fromWebContents(view.webContents);
   if (wnd) lockSizeToParent(wnd)(view);

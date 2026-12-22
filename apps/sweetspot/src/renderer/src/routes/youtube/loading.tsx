@@ -1,12 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/youtube/loading")({
 	component: YoutubeLoadingPage,
 });
 
 function YoutubeLoadingPage() {
+	const [hidden, setHidden] = useState(() => document.hidden);
+
+	useEffect(() => {
+		const sync = () => setHidden(document.hidden);
+		document.addEventListener("visibilitychange", sync);
+		return () => document.removeEventListener("visibilitychange", sync);
+	}, []);
+
 	return (
-		<div className="music-loading" role="status" aria-live="polite" aria-busy="true">
+		<div className="music-loading" data-hidden={hidden || undefined} role="status" aria-live="polite" aria-busy="true">
 			<div className="music-loading-layout" aria-hidden="true">
 				<div className="music-loading-header">
 					<div className="music-loading-brand music-loading-block" />
@@ -51,6 +60,7 @@ function YoutubeLoadingPage() {
 .music-loading { position:fixed; inset:0; overflow:hidden; background:var(--music-loading-bg,#09090b); color:var(--music-loading-text,#fafafa); }
 .music-loading-layout { height:100%; display:flex; flex-direction:column; }
 .music-loading-block { background:var(--music-loading-block,#27272d); border-radius:10px; animation:music-loading-pulse 1.8s ease-in-out infinite; }
+.music-loading[data-hidden="true"] .music-loading-block { animation-play-state:paused; }
 .music-loading-header { height:96px; flex-shrink:0; display:flex; align-items:center; gap:8%; padding:24px 32px; background:var(--music-loading-surface,#161619); }
 .music-loading-brand { width:120px; height:28px; }
 .music-loading-search { width:45%; max-width:540px; height:40px; border-radius:24px; }

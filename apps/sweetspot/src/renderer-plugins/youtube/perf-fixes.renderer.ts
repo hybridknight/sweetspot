@@ -1,9 +1,8 @@
-import { injectCpuTamer } from "@plugins/scripts/cpu-tamer";
 import { injectRm3 } from "@plugins/scripts/rm3";
 import type { RendererPluginRegistration } from "./world0/types";
 
 /**
- * Run rm3 + cpu-tamer in page world after sweetspot-ready.
+ * Run rm3 in page world after sweetspot-ready.
  * Bundled into world0 IIFE (no Trusted Types script inject).
  */
 const perfFixesRenderer: RendererPluginRegistration = {
@@ -16,7 +15,6 @@ const perfFixesRenderer: RendererPluginRegistration = {
 			started = true;
 			try {
 				injectRm3();
-				injectCpuTamer();
 				ctx.log.debug("performance fixes injected (post-load)");
 			} catch (err) {
 				ctx.log.error("performance fixes inject failed", err);

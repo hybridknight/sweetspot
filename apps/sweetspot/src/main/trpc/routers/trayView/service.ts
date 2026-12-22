@@ -1,8 +1,8 @@
 import { platform } from "@electron-toolkit/utils";
 import { AfterInit, BaseProvider, OnDestroy } from "@main/core/baseProvider";
-import { isAppQuitting, shouldCancelWindowClose } from "@main/handlers/quitPolicy";
 import { showOnActiveDesktop } from "@main/domain/showOnActiveDesktop";
 import { positionNearTray } from "@main/domain/trayPosition";
+import { isAppQuitting, shouldCancelWindowClose } from "@main/handlers/quitPolicy";
 import SettingsProvider from "@main/trpc/routers/settings/service";
 import TrayProvider from "@main/trpc/routers/tray/service";
 import { createAppWindow, wrapWindowHandler } from "@main/windows/windowUtils";
@@ -124,7 +124,6 @@ export default class TrayViewProvider extends BaseProvider implements AfterInit,
 			win.setResizable(false);
 			win.setMinimizable(false);
 			win.setMaximizable(false);
-			win.webContents.setBackgroundThrottling(false);
 
 			const { state, saveState, restored } = await wrapWindowHandler(win, "trayview", {
 				width: TRAY_VIEW_WIDTH,
