@@ -1,11 +1,11 @@
-import { installFadedControls } from "./equalizer/transport-controls";
+import { readEqSettings } from "@shared/equalizer";
 import {
   DEFAULT_PLAYBACK_TRANSITIONS,
   PLAYBACK_TRANSITIONS_SETTING,
   readPlaybackTransitions,
 } from "@shared/playback-transitions";
-import { STABLE_VOLUME_SETTING, readStableVolumeEnabled } from "@shared/stable-volume";
-import { readEqSettings } from "@shared/equalizer";
+import { readStableVolumeEnabled, STABLE_VOLUME_SETTING } from "@shared/stable-volume";
+import { installFadedControls } from "./equalizer/transport-controls";
 import { attachEqualizer, equalizerAudio, equalizerPage, stopSpectrumStream } from "./equalizer.page";
 import type { RendererPluginRegistration } from "./world0/types";
 
@@ -48,16 +48,17 @@ const renderer: RendererPluginRegistration = {
       attachEqualizer();
     };
     const onGesture = () => {
-      equalizerAudio.resume(attachEqualizer);
+      equalizerAudio.resumeIfNeeded(attachEqualizer);
       attachEqualizer();
     };
     window.addEventListener("sweetspot-cast-session", onCast);
     document.addEventListener("pointerdown", onGesture, true);
     document.addEventListener("keydown", onGesture, true);
     document.addEventListener("canplay", attachEqualizer, true);
+    document.addEventListener("play", attachEqualizer, true);
     document.addEventListener("playing", attachEqualizer, true);
     // Lightweight polling handles replacement elements without observing every YouTube DOM mutation.
-    const timer = window.setInterval(attachEqualizer, 1000);
+    const timer = window.setInterval(attachEqualizer, 5000);
     const initialRevision = revision;
     const initialStableRevision = stableRevision;
     const initialFadeRevision = fadeRevision;
@@ -87,6 +88,7 @@ const renderer: RendererPluginRegistration = {
       document.removeEventListener("pointerdown", onGesture, true);
       document.removeEventListener("keydown", onGesture, true);
       document.removeEventListener("canplay", attachEqualizer, true);
+      document.removeEventListener("play", attachEqualizer, true);
       document.removeEventListener("playing", attachEqualizer, true);
       stopSpectrumStream();
       equalizerAudio.bypass();

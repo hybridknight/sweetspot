@@ -24,10 +24,6 @@ export default class StartupProvider extends BaseProvider implements AfterInit, 
 			app.commandLine.appendSwitch("enable-zero-copy");
 			app.commandLine.appendSwitch("force_high_performance_gpu"); // fixes choppy/lowfps video and transitions, defaults to primary gpu if no more powerful gpu is found
 		}
-		// Keep renderers (esp. YouTube WebContentsView) off Chromium background/EcoQoS throttling
-		app.commandLine.appendSwitch("disable-renderer-backgrounding");
-		app.commandLine.appendSwitch("disable-background-timer-throttling");
-		app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
 		if (isDevelopment) app.commandLine.appendSwitch("disable-web-security");
 		// OS HiDPI / deviceScaleFactor (Retina, Windows 125%/150%). Do not force-device-scale-factor —
 		// that freezes layout at 1× and breaks high-DPI. Page zoom for app chrome is locked separately.
@@ -53,9 +49,6 @@ export default class StartupProvider extends BaseProvider implements AfterInit, 
 		this.app.commandLine.appendSwitch(
 			"disable-features",
 			[
-				"CalculateNativeWinOcclusion",
-				"IntensiveWakeUpThrottling",
-				"UseEcoQoSForBackgroundProcess",
 				"MediaSessionService", // xosms / OS media keys — keep out of Chromium MediaSession
 				"HardwareMediaKeyHandling", // native media provider owns transport keys
 			].join(","),

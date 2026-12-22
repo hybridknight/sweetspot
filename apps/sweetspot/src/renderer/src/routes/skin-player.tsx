@@ -1,52 +1,52 @@
-import { HoverTooltip } from "@/components/ui/tooltip";
-import { skinMediaGeometry, skinMediaPolicy } from "@shared/skins/media";
-import type { PlaybackModes } from "@shared/ytm/playback-modes";
-import { nextQueueItems } from "@shared/skins/queue";
-import { ArtistBanner } from "@/components/player/artist-banner";
-import { skinPresentation } from "@shared/skins/presentation";
-import { skinFontCss } from "@shared/skins/fonts";
+import { isCachableThumbUrl } from "@shared/media/appThumbUrl";
 import { CoverImage } from "@shared/media/cover-image";
-import { GlassBackdrop } from "@/components/player/glass-art";
-import { PanelResizer } from "@/components/player/panel-resizer";
-import { Spectrum, DigitalClock } from "@/components/player/spectrum";
-import { SortableQueue } from "@/components/player/sortable-queue";
-import { SkinSlider } from "@/components/player/skin-slider";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { resolveSkin } from "@shared/skins/builtins";
+import { skinFontCss } from "@shared/skins/fonts";
+import { skinMediaGeometry, skinMediaPolicy } from "@shared/skins/media";
+import { skinPresentation } from "@shared/skins/presentation";
+import { nextQueueItems } from "@shared/skins/queue";
+import { type SkinPackage, type SkinValues, validateSkinValues } from "@shared/skins/schema";
+import type { PlaybackModes } from "@shared/ytm/playback-modes";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  Image as ImageIcon,
   Equal,
+  Image as ImageIcon,
+  ListMusic,
   Maximize2,
   Minimize2,
   Music2,
   Pause,
   Pin,
   Play,
+  Repeat,
+  Repeat1,
   Settings2,
   Shuffle,
   SkipBack,
   SkipForward,
   Video,
   Volume2,
-  Repeat,
-  Repeat1,
-  ListMusic,
 } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { useTrack, useTrackState } from "@/hooks/use-track";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { EqualizerPanel } from "@/components/equalizer-panel";
+import { ArtistBanner } from "@/components/player/artist-banner";
+import { GlassBackdrop } from "@/components/player/glass-art";
+import { PanelResizer } from "@/components/player/panel-resizer";
+import { SkinSlider } from "@/components/player/skin-slider";
+import { SortableQueue } from "@/components/player/sortable-queue";
+import { DigitalClock, Spectrum } from "@/components/player/spectrum";
 
 import { VectorArt } from "@/components/player/vector-art";
-import { resolveSkin } from "@shared/skins/builtins";
-import { validateSkinValues, type SkinPackage, type SkinValues } from "@shared/skins/schema";
-import { isCachableThumbUrl } from "@shared/media/appThumbUrl";
+import { HoverTooltip } from "@/components/ui/tooltip";
+import { useTrack, useTrackState } from "@/hooks/use-track";
+import { trpc } from "@/lib/trpc";
 import "@/components/player/player.css";
 export const Route = createFileRoute("/skin-player")({ component: PlayerPage });
 const time = (seconds: number) =>
@@ -836,33 +836,69 @@ function PlayerPage() {
         if (!disposed) void publish();
       }
     };
-    const observer = new ResizeObserver(() => void publish());
-    if (slot.current) observer.observe(slot.current);
-    // ResizeObserver misses position-only shifts caused by titles, font loading,
-    // centered flex layouts and CSS transitions. Keep the native view aligned
-    // with the rendered slot; unchanged rectangles never produce IPC writes.
-    const followPosition = () => {
-      if (disposed) return;
-      void publish();
-      positionFrame = requestAnimationFrame(followPosition);
+    const schedulePublish = () => {
+      if (disposed || document.hidden || positionFrame) return;
+      positionFrame = requestAnimationFrame(() => {
+        positionFrame = 0;
+        if (!disposed && !document.hidden) void publish();
+      });
     };
-    if (showVideo) positionFrame = requestAnimationFrame(followPosition);
-    const scroll = () => void publish();
+    let transitionFrame = 0;
+    let transitionUntil = 0;
+    const stepTransition = (now: number) => {
+      transitionFrame = 0;
+      if (disposed || document.hidden || !showVideo) return;
+      void publish();
+      if (now < transitionUntil) transitionFrame = requestAnimationFrame(stepTransition);
+    };
+    const trackTransition = () => {
+      if (disposed || document.hidden || !showVideo) return;
+      transitionUntil = performance.now() + 450;
+      if (!transitionFrame) transitionFrame = requestAnimationFrame(stepTransition);
+    };
+    const observer = new ResizeObserver(schedulePublish);
+    if (slot.current) observer.observe(slot.current);
+    observer.observe(document.documentElement);
+    // Catch position-only shifts (title wrapping, flex reflows, font loads, CSS transitions)
+    // without burning an infinite requestAnimationFrame loop while settled or hidden.
+    const mutation = new MutationObserver(schedulePublish);
+    const root = slot.current?.closest(".skinned-player") ?? document.body;
+    if (showVideo && root) {
+      mutation.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "data-panel", "data-open"],
+      });
+    }
+    if (showVideo) void document.fonts?.ready.then(schedulePublish);
     const shown = () => {
       last = "";
-      void publish();
+      schedulePublish();
+    };
+    const onVisibility = () => {
+      if (!document.hidden) schedulePublish();
     };
     window.addEventListener("player-mode-shown", shown);
-    window.addEventListener("resize", scroll);
-    window.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", schedulePublish);
+    window.addEventListener("scroll", schedulePublish, true);
+    window.addEventListener("transitionrun", trackTransition, true);
+    window.addEventListener("transitionend", schedulePublish, true);
+    document.addEventListener("visibilitychange", onVisibility);
     void publish();
     return () => {
       disposed = true;
       cancelAnimationFrame(positionFrame);
+      cancelAnimationFrame(transitionFrame);
       observer.disconnect();
+      mutation.disconnect();
       window.removeEventListener("player-mode-shown", shown);
-      window.removeEventListener("resize", scroll);
-      window.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", schedulePublish);
+      window.removeEventListener("scroll", schedulePublish, true);
+      window.removeEventListener("transitionrun", trackTransition, true);
+      window.removeEventListener("transitionend", schedulePublish, true);
+      document.removeEventListener("visibilitychange", onVisibility);
       void boundsRef.current(null).catch(() => {});
     };
   }, [showVideo, skin.id, skin.layout.arrangement, targets.queueSide, eqVisible, queueVisible]);

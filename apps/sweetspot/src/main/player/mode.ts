@@ -192,7 +192,7 @@ export class PlayerMode {
           sandbox: true,
           webSecurity: true,
           allowRunningInsecureContent: false,
-          backgroundThrottling: false,
+          backgroundThrottling: true,
           partition: "player-ui",
         },
       });
